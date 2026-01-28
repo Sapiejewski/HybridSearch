@@ -1,91 +1,92 @@
-# Hybrydowa wyszukiwarka dokumentów (Wolne Lektury) – BM25 + FAISS
+# Hybrid Document Search Engine (Wolne Lektury) – BM25 + FAISS
 
-Prosty projekt wyszukiwarki, która pozwala zadawać pytania dotyczące treści wybranych dokumentów tekstowych (książek z serwisu Wolne Lektury) i zwraca najbardziej pasujące fragmenty na podstawie **hybrydowego podejścia**:
-- **keyword search (BM25)** – dopasowanie leksykalne,
-- **vector / semantic search (FAISS + embeddingi)** – dopasowanie semantyczne,
-- połączenie wyników przez **EnsembleRetriever**.
+A simple search engine project that allows querying the content of selected text documents (books from the Wolne Lektury service) and returns the most relevant fragments based on a **hybrid approach**:
+- **keyword search (BM25)** – lexical matching,
+- **vector / semantic search (FAISS + embeddings)** – semantic matching,
+- combining results through **EnsembleRetriever**.
 
-Projekt celowo **nie zawiera czyszczenia/normalizacji danych wejściowych** — pracuje bezpośrednio na pobranych plikach `.txt`.
-
----
-
-## Funkcjonalności
-
-- Pobieranie wskazanych książek `.txt` z Wolnych Lektur do folderu `books/`
-- Ładowanie dokumentów do formatu `LangChain Document`
-- Dzielenie tekstów na większe fragmenty (chunking) przy pomocy `SpacyTextSplitter`
-- Wyszukiwanie:
-  - **BM25** z tokenizacją przez `pl_core_news_sm`
-  - **FAISS** z embeddingami `JakubJanusz/roberta-8k-ownRep`
-- Hybrydowe łączenie wyników (BM25 + FAISS) przez `EnsembleRetriever`
-- Prosty interfejs terminalowy (CLI): użytkownik wpisuje pytanie, a program zwraca top fragmenty + metadane (doc_id, chunk_id)
+The project intentionally **does not include input data cleaning/normalization** — it works directly on downloaded `.txt` files.
 
 ---
 
-## Technologie / biblioteki
+## Features
+
+- Downloading specified `.txt` books from Wolne Lektury to the `books/` folder
+- Loading documents into `LangChain Document` format
+- Splitting texts into larger fragments (chunking) using `SpacyTextSplitter`
+- Search:
+  - **BM25** with tokenization via `pl_core_news_sm`
+  - **FAISS** with `JakubJanusz/roberta-8k-ownRep` embeddings
+- Hybrid combination of results (BM25 + FAISS) through `EnsembleRetriever`
+- Simple terminal interface (CLI): user enters a question, and the program returns top fragments + metadata (doc_id, chunk_id)
+
+---
+
+## Technologies / Libraries
 
 - Python 3.x
 - `langchain`, `langchain-community`, `langchain-text-splitters`
 - `rank-bm25`
-- `spacy` + model języka polskiego `pl_core_news_sm`
-- `faiss` (przez `langchain_community.vectorstores.FAISS`)
-- Embeddingi: `JakubJanusz/roberta-8k-ownRep` (HuggingFace)
-- `requests` (pobieranie plików)
+- `spacy` + Polish language model `pl_core_news_sm`
+- `faiss` (via `langchain_community.vectorstores.FAISS`)
+- Embeddings: `JakubJanusz/roberta-8k-ownRep` (HuggingFace)
+- `requests` (file downloading)
 
-> W projekcie nie używam m.in. `OpenAIEmbeddings` ani `Morfeusz` (ograniczenia środowiska / zasobów).
+> The project does not use `OpenAIEmbeddings` or `Morfeusz`, among others (environment/resource limitations).
 
 ---
 
-## Dane
+## Data
 
-Źródłem dokumentów są publiczne pliki TXT pobierane bezpośrednio z:
+The source of documents are public TXT files downloaded directly from:
 - Wolne Lektury (`wolnelektury.pl`)
 
-Przykładowe pobierane tytuły:
-- *Przedwiośnie*
-- *Latarnik*
-- *Siłaczka*
-- *Pan Tadeusz*
-- *Mały Książę*
-- *Tatry*
-- *Rok 1984*
+Example downloaded titles:
+- *Przedwiośnie* (Early Spring)
+- *Latarnik* (The Lighthouse Keeper)
+- *Siłaczka* (The Strong Woman)
+- *Pan Tadeusz* (Sir Thaddeus)
+- *Mały Książę* (The Little Prince)
+- *Tatry* (The Tatras)
+- *Rok 1984* (1984)
 
-Lista URL-i znajduje się w kodzie w zmiennej `books_urls`.
+The list of URLs is located in the code in the `books_urls` variable.
 
 ---
 
-## Jak działa wyszukiwanie?
+## How Does the Search Work?
 
-### 1) Pobranie i ładowanie dokumentów
-Skrypt pobiera pliki `.txt` do katalogu `books/`, a następnie ładuje je z użyciem `DirectoryLoader` i `TextLoader`.
+### 1) Downloading and Loading Documents
+The script downloads `.txt` files to the `books/` directory, then loads them using `DirectoryLoader` and `TextLoader`.
 
 ### 2) Chunking
-Teksty są dzielone na chunki przy pomocy:
+Texts are divided into chunks using:
 - `SpacyTextSplitter(pipeline="pl_core_news_sm", chunk_size=2000, chunk_overlap=300)`
 
-Do metadanych chunków dopisywane są:
-- `doc_id` (nazwa pliku bez rozszerzenia)
-- `chunk_id` (kolejny numer chunka w ramach danego dokumentu)
+The following are added to chunk metadata:
+- `doc_id` (filename without extension)
+- `chunk_id` (sequential chunk number within a given document)
 
 ### 3) BM25 (keyword search)
 - `BM25Retriever.from_documents(...)`
-- Tokenizacja przez spaCy (`pl_core_news_sm`)
-- Lematizacja + filtr: tylko tokeny alfabetyczne, bez stopwords
+- Tokenization via spaCy (`pl_core_news_sm`)
+- Lemmatization + filter: only alphabetic tokens, no stopwords
 
 ### 4) FAISS (vector search)
-- Wektory dokumentów tworzone embeddingami:
+- Document vectors created with embeddings:
   - `JakubJanusz/roberta-8k-ownRep`
-- Następnie indeksowane przez FAISS
+- Then indexed by FAISS
 
 ### 5) EnsembleRetriever
-Wyniki BM25 i FAISS są łączone (ważone) przez:
+BM25 and FAISS results are combined (weighted) through:
 - `EnsembleRetriever(retrievers=[bm25, vector], weights=[0.5, 0.5])`
 
 ---
 
-## Uruchomienie
+## Running the Project
 
-### 1) Instalacja zależności
-W notebooku używam:
+### 1) Installing Dependencies
+In the notebook I use:
 ```python
 %pip install langchain langchain-community langchain-text-splitters rank-bm25 langchain_classic spacy
+```
